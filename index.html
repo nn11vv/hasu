@@ -2846,7 +2846,7 @@
     <div class="giftcards-header reveal">
       <div class="section-divider" style="justify-content:center"><span>Regala bienestar</span></div>
       <h2 class="section-title">Gift <em>Card</em></h2>
-      <p>El regalo perfecto para quien más querés. Elegí el tratamiento, personalizá el mensaje y coordiná el pago por WhatsApp con Cecilia.</p>
+      <p>El regalo perfecto para quien más quieres. Elige el tratamiento, personaliza el mensaje y coordina el pago por WhatsApp con Cecilia.</p>
     </div>
 
     <div class="giftcard-wrap reveal">
@@ -3458,7 +3458,7 @@ async function showTimeSlots(dateStr) {
   // Los horarios dependen de cuánto dura el tratamiento, así que hace falta elegirlo antes.
   const service = document.getElementById('inputService').value;
   if (!service) {
-    container.innerHTML = '<p class="time-slots-empty">Elegí primero el tratamiento: los horarios libres dependen de cuánto dura la sesión.</p>';
+    container.innerHTML = '<p class="time-slots-empty">Elige primero el tratamiento: los horarios libres dependen de cuánto dura la sesión.</p>';
     return;
   }
 
@@ -3469,7 +3469,7 @@ async function showTimeSlots(dateStr) {
   if (selectedDate !== dateStr) return;
 
   if (fullDayBlocked) {
-    container.innerHTML = '<p class="time-slots-empty">Cecilia no tiene disponibilidad este día. Elegí otra fecha o escribí por WhatsApp.</p>';
+    container.innerHTML = '<p class="time-slots-empty">Cecilia no tiene disponibilidad este día. Elige otra fecha o escribe por WhatsApp.</p>';
     return;
   }
 
@@ -3478,7 +3478,7 @@ async function showTimeSlots(dateStr) {
   const dur = getServiceDuration(service);
   const futuros = buildCandidateStarts(dur).filter(s => !slotYaPaso(dateStr, s));
   if (futuros.length === 0) {
-    container.innerHTML = '<p class="time-slots-empty">Cecilia no tiene disponibilidad este día. Elegí otra fecha o escribí por WhatsApp.</p>';
+    container.innerHTML = '<p class="time-slots-empty">Cecilia no tiene disponibilidad este día. Elige otra fecha o escribe por WhatsApp.</p>';
     return;
   }
 
@@ -3491,7 +3491,7 @@ async function showTimeSlots(dateStr) {
     .map(toHHMM);
 
   if (available.length === 0) {
-    container.innerHTML = '<p class="time-slots-empty">No quedan horarios libres este día para ese tratamiento. Elegí otra fecha o un tratamiento más corto.</p>';
+    container.innerHTML = '<p class="time-slots-empty">No quedan horarios libres este día para ese tratamiento. Elige otra fecha o un tratamiento más corto.</p>';
     return;
   }
 
@@ -3566,13 +3566,13 @@ document.getElementById('btnBook').addEventListener('click', () => {
     if (!name) missing.push('tu nombre');
     if (!phone) missing.push('tu teléfono');
     if (!service) missing.push('el tratamiento');
-    alert(`Por favor completá: ${missing.join(', ')}.`);
+    alert(`Por favor completa: ${missing.join(', ')}.`);
     return;
   }
 
   // Revalidar: la página pudo quedar abierta y el turno elegido ya haber empezado.
   if (slotYaPaso(selectedDate, toMin(selectedTime))) {
-    alert('Ese horario ya pasó. Elegí otro, por favor.');
+    alert('Ese horario ya no está disponible. Elige otro, por favor.');
     selectedTime = null;
     renderCalendar();
     showTimeSlots(selectedDate);
@@ -3660,7 +3660,7 @@ document.getElementById('btnCancelDeposit').addEventListener('click', () => {
   if (!popup || popup.closed || typeof popup.closed === 'undefined') {
     // Bloqueado por el navegador: el botón es la única vía, y conviene decirlo.
     document.getElementById('bookingSuccessText').textContent =
-      'Hacé click abajo para enviarme la confirmación de tu reserva por WhatsApp.';
+      'Haz clic abajo para enviarme la confirmación de tu reserva por WhatsApp.';
   }
 
   // Recién ahora se guarda, y se ESPERA. Hasta que la promesa resuelva con éxito no se
@@ -3687,7 +3687,7 @@ document.getElementById('btnCancelDeposit').addEventListener('click', () => {
   document.getElementById('btnOpenWaBookingText').textContent = 'Enviar comprobante por WhatsApp';
   document.getElementById('bookingSuccessText').innerHTML =
     'Tu pago se procesó correctamente, pero <strong>hubo un problema técnico guardando tu reserva</strong>. ' +
-    'Por favor tocá el botón de abajo y envianos el mensaje por WhatsApp: lleva todos los datos de tu cita ' +
+    'Por favor toca el botón de abajo y envíanos el mensaje por WhatsApp: lleva todos los datos de tu cita ' +
     'y la seña ya figura pagada. Cecilia la registrará a mano y te confirmará la cita.';
 })();
 
@@ -3805,12 +3805,12 @@ function gcGenerate() {
   const msg       = document.getElementById('gcMessage').value.trim();
 
   if (!recipient || !service) {
-    alert('Completá al menos el nombre del destinatario y el tratamiento.');
+    alert('Completa al menos el nombre del destinatario y el tratamiento.');
     return;
   }
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    alert('Ingresá un email válido para poder enviarte la tarjeta también por mail.');
+    alert('Ingresa un email válido para poder enviarte la tarjeta también por mail.');
     return;
   }
 
@@ -3818,7 +3818,7 @@ function gcGenerate() {
   const stripeLink = STRIPE_GIFTCARD_LINKS[price];
 
   if (!gcLinkConfigurado(price)) {
-    alert('No hay un link de pago configurado para este precio. Avisá a Valentín.');
+    alert('No hay un link de pago configurado para este precio. Avisa a Valentín.');
     return;
   }
 
@@ -3992,7 +3992,7 @@ Object.entries(BONOS).forEach(([key, cfg]) => {
     const phone = phoneEl.value.trim();
 
     if (!name || !phone) {
-      alert('Completá tu nombre y teléfono antes de continuar al pago.');
+      alert('Completa tu nombre y teléfono antes de continuar al pago.');
       return;
     }
 
