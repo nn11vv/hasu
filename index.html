@@ -2541,6 +2541,30 @@
       </div>
     </div>
 
+    <!-- 14 Presoterapia -->
+    <div class="service-card reveal">
+      <div class="service-num">14</div>
+      <svg aria-hidden="true" class="service-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M17 8v24c0 3 0 6-2 8h6c1-2 1-5 1-8V8" stroke="#9B6B9B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="M26 8v24c0 3 0 6 1 8h6c-2-2-2-5-2-8V8" stroke="#9B6B9B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="M16 14h7M16 20h7M16 26h7" stroke="#9B6B9B" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+        <path d="M25 14h7M25 20h7M25 26h7" stroke="#9B6B9B" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+        <path d="M10 44q14-4 28 0" stroke="#9B6B9B" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/>
+      </svg>
+      <div class="service-name">Presoterapia</div>
+      <div class="service-line"></div>
+      <div class="service-desc">La presoterapia es un tratamiento que aplica presión de forma secuencial para estimular la circulación y favorecer el drenaje linfático. Una sesión relajante que ayuda a aliviar la sensación de piernas cansadas y a sentirte más ligero.</div>
+      <div class="service-footer" style="flex-direction:column; gap:0.4rem;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; width:100%">
+          <div class="service-price">60€</div>
+          <div class="service-duration">40 min</div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; width:100%; opacity:0.75">
+          <div class="service-duration">30 min presoterapia + 10 min drenaje linfático</div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </section>
 
@@ -2718,6 +2742,7 @@
               <option data-duration="40" value="Deportivos · 40 min · 50€">Deportivos · 40 min · 50€</option>
               <option data-duration="40" value="Spa de Manos · 40 min · 50€">Spa de Manos · 40 min · 50€</option>
               <option data-duration="40" value="Spa de Pies · 40 min · 50€">Spa de Pies · 40 min · 50€</option>
+              <option data-duration="40" value="Presoterapia · 40 min · 60€">Presoterapia · 40 min · 60€</option>
             </select>
           </div>
         </div>
@@ -2854,6 +2879,7 @@
               <option>Deportivos · 40 min · 50€</option>
               <option>Spa de Manos · 40 min · 50€</option>
               <option>Spa de Pies · 40 min · 50€</option>
+              <option>Presoterapia · 40 min · 60€</option>
             </select>
           </div>
         </div>
@@ -3637,7 +3663,7 @@ let gcCurrentCode = null;
 
 // ⚠️ REEMPLAZAR cuando la cuenta de Stripe esté validada.
 // Cómo crear los Payment Links para Gift Cards (uno por cada precio distinto):
-// 1. Dashboard de Stripe → Payment Links → Crear (repetir 7 veces, una por precio)
+// 1. Dashboard de Stripe → Payment Links → Crear (repetir 8 veces, una por precio)
 // 2. Producto: "Gift Card Hasu - [precio]€" · Precio fijo según la tabla abajo
 // 3. En "Después del pago" → "Redirigir a tu sitio web" → pegar exactamente en CADA link:
 //    https://nn11vv.github.io/hasu/?giftcard_paid=1#regalo
@@ -3650,7 +3676,33 @@ const STRIPE_GIFTCARD_LINKS = {
   '55': 'https://buy.stripe.com/dRm7sKayK44I0zk2Fpcwg06',
   '75': 'https://buy.stripe.com/00w00i4amfNq6XI5RBcwg07',
   '80': 'https://buy.stripe.com/dRmaEW4amgRu81M6VFcwg08',
+  // Pendiente: crear el Payment Link de 60€ (Presoterapia) y pegarlo acá en lugar del placeholder.
+  '60': 'STRIPE_LINK_GIFTCARD_60',
 };
+
+// Un precio tiene gift card solo si su link es real. Mientras siga el placeholder
+// (cualquier valor que no sea una URL de Stripe), la opción se muestra como "(Próximamente)".
+function gcLinkConfigurado(price) {
+  const link = STRIPE_GIFTCARD_LINKS[String(price)];
+  return typeof link === 'string' && link.startsWith('https://');
+}
+
+// Marca como "(Próximamente)" y deshabilita las opciones estáticas cuyo precio todavía no
+// tiene Payment Link. Al pegar el link real en el mapa, la opción queda activa sola.
+(function gcMarcarProximamente() {
+  const select = document.getElementById('gcService');
+  if (!select) return;
+  [...select.options].forEach((o) => {
+    if (!o.value) return;
+    const price = gcExtractPrice(o.value);
+    if (price && !gcLinkConfigurado(price)) {
+      // Fijar value antes de cambiar el texto: sin atributo value, el navegador usa el texto.
+      o.value = o.value;
+      o.disabled = true;
+      o.textContent = `${o.value} (Próximamente)`;
+    }
+  });
+})();
 
 document.getElementById('gcPreviewBtn').addEventListener('click', gcGenerate);
 
@@ -3679,7 +3731,7 @@ function gcGenerate() {
   const price = gcExtractPrice(service);
   const stripeLink = STRIPE_GIFTCARD_LINKS[price];
 
-  if (!stripeLink) {
+  if (!gcLinkConfigurado(price)) {
     alert('No hay un link de pago configurado para este precio. Avisá a Valentín.');
     return;
   }
@@ -4201,7 +4253,7 @@ function inyectarPromosReservables(promos) {
     agregarOpcionSiFalta(inputService, texto, Number(p.duration));
     // La gift card solo existe si hay un Payment Link para ese monto exacto: el precio se
     // extrae del texto de la opción (gcExtractPrice) y se busca en este mismo mapa.
-    if (Object.prototype.hasOwnProperty.call(STRIPE_GIFTCARD_LINKS, String(Number(p.price)))) {
+    if (gcLinkConfigurado(Number(p.price))) {
       agregarOpcionSiFalta(gcService, texto, null);
     }
   });
