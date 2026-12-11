@@ -3259,11 +3259,39 @@ document.querySelectorAll('.faq-question').forEach(btn => {
   });
 });
 
+// ===== HORA DEL NEGOCIO =====
+// "Ahora" siempre se calcula en hora de España, no en la zona del dispositivo: una clienta
+// que reserva desde otro huso no puede ver como libre un horario que en Madrid ya pasó.
+const TZ_NEGOCIO = 'Europe/Madrid';
+// Minutos mínimos entre "ahora" y el inicio de un turno para poder reservarlo hoy.
+// 0 = se puede reservar cualquier turno que todavía no empezó. Subir a 30 o 60 si hace falta.
+const MIN_ANTELACION_MIN = 0;
+
+const _fmtMadrid = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ_NEGOCIO, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+// { dateStr: 'YYYY-MM-DD', minutos: minutos desde medianoche } en hora de Madrid.
+function ahoraEnMadrid() {
+  const p = Object.fromEntries(_fmtMadrid.formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { dateStr: `${p.year}-${p.month}-${p.day}`, minutos: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+// Un turno ya no se puede reservar si su día pasó o, siendo hoy, si empieza a la hora
+// actual o antes (más la antelación mínima). Los días futuros nunca se ven afectados.
+function slotYaPaso(dateStr, startMin) {
+  const ahora = ahoraEnMadrid();
+  if (dateStr < ahora.dateStr) return true;
+  if (dateStr > ahora.dateStr) return false;
+  return startMin <= ahora.minutos + MIN_ANTELACION_MIN;
+}
+
 // CALENDAR
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const today = new Date();
-let viewYear = today.getFullYear();
-let viewMonth = today.getMonth();
+const [_hoyY, _hoyM] = ahoraEnMadrid().dateStr.split('-').map(Number);
+let viewYear = _hoyY;
+let viewMonth = _hoyM - 1;
 let selectedDate = null;
 let selectedTime = null;
 
@@ -3276,6 +3304,7 @@ function renderCalendar() {
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const hoyStr = ahoraEnMadrid().dateStr;
 
   for (let i = 0; i < offset; i++) {
     const blank = document.createElement('div');
@@ -3287,8 +3316,9 @@ function renderCalendar() {
     const cell = document.createElement('div');
     const date = new Date(viewYear, viewMonth, d);
     const dateStr = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    const isPast = date < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const isToday = d === today.getDate() && viewMonth === today.getMonth() && viewYear === today.getFullYear();
+    // Comparación de strings YYYY-MM-DD contra la fecha de Madrid (no la del dispositivo).
+    const isPast = dateStr < hoyStr;
+    const isToday = dateStr === hoyStr;
     const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
     cell.textContent = d;
@@ -3443,9 +3473,17 @@ async function showTimeSlots(dateStr) {
     return;
   }
 
-  // Un inicio sirve si su bloque (sesión + buffer) no pisa ningún bloque ya ocupado.
+  // Los turnos que ya empezaron (hoy, en hora de Madrid) se ocultan igual que los ocupados.
+  // Si hoy ya no queda ninguno por delante, el día se muestra como sin disponibilidad.
   const dur = getServiceDuration(service);
-  const available = buildCandidateStarts(dur)
+  const futuros = buildCandidateStarts(dur).filter(s => !slotYaPaso(dateStr, s));
+  if (futuros.length === 0) {
+    container.innerHTML = '<p class="time-slots-empty">Cecilia no tiene disponibilidad este día. Elegí otra fecha o escribí por WhatsApp.</p>';
+    return;
+  }
+
+  // Un inicio sirve si su bloque (sesión + buffer) no pisa ningún bloque ya ocupado.
+  const available = futuros
     .filter(s => {
       const end = s + dur + BOOKING_BUFFER_MIN;
       return !busy.some(b => s < b.end && b.start < end);
@@ -3529,6 +3567,16 @@ document.getElementById('btnBook').addEventListener('click', () => {
     if (!phone) missing.push('tu teléfono');
     if (!service) missing.push('el tratamiento');
     alert(`Por favor completá: ${missing.join(', ')}.`);
+    return;
+  }
+
+  // Revalidar: la página pudo quedar abierta y el turno elegido ya haber empezado.
+  if (slotYaPaso(selectedDate, toMin(selectedTime))) {
+    alert('Ese horario ya pasó. Elegí otro, por favor.');
+    selectedTime = null;
+    renderCalendar();
+    showTimeSlots(selectedDate);
+    updateSummary();
     return;
   }
 
