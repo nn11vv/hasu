@@ -466,6 +466,7 @@
     <div class="not-found" id="notFound">No se encontró ningún bono con ese código.</div>
 
     <div class="bono-result" id="bonoResult">
+      <div class="bono-result-row"><span>Tipo</span><span id="rService">—</span></div>
       <div class="bono-result-row"><span>Cliente</span><span id="rName">—</span></div>
       <div class="bono-result-row"><span>Teléfono</span><span id="rPhone">—</span></div>
       <div class="bono-result-row"><span>Sesiones</span><span id="rSessions">—</span></div>
@@ -688,6 +689,7 @@
 
   const TOTAL_SESSIONS = 5;
   const RESERVA_PRICE = 15;
+  // Precio por defecto para bonos guardados antes de que cada bono registrara su "price".
   const BONO_PRICE = 230;
 
   // ===== COMPARACION STRIPE vs FIRESTORE (mensual) =====
@@ -743,6 +745,7 @@
     const total = bono.totalSessions || TOTAL_SESSIONS;
     const status = bonoStatus(bono);
 
+    document.getElementById('rService').textContent = bono.service || '—';
     document.getElementById('rName').textContent = bono.name || '—';
     document.getElementById('rPhone').textContent = bono.phone || '—';
     document.getElementById('rSessions').textContent = `${bono.usedSessions ?? 0} / ${total}`;
@@ -976,7 +979,13 @@
         giftcardsTotal += (typeof gc.price === 'number') ? gc.price : 0;
       });
 
-      const total = reservasCount * RESERVA_PRICE + bonosCount * BONO_PRICE + giftcardsTotal;
+      let bonosTotal = 0;
+      bonosSnap.forEach((d) => {
+        const b = d.data();
+        bonosTotal += (typeof b.price === 'number') ? b.price : BONO_PRICE;
+      });
+
+      const total = reservasCount * RESERVA_PRICE + bonosTotal + giftcardsTotal;
 
       firestoreMonthlyCount = reservasCount + bonosCount + giftcardsCount;
       checkMonthlyMismatch();
@@ -988,7 +997,7 @@
       });
       bonosSnap.forEach((d) => {
         const b = d.data();
-        items.push({ createdAt: b.createdAt, name: b.name, phone: b.phone, type: 'Bono 5 sesiones' });
+        items.push({ createdAt: b.createdAt, name: b.name, phone: b.phone, type: `Bono - ${b.service || '5 sesiones'}` });
       });
       giftcardsSnap.forEach((d) => {
         const g = d.data();
@@ -1002,7 +1011,7 @@
       const top10 = items.slice(0, 10);
 
       const summaryHtml = (reservasCount > 0 || bonosCount > 0 || giftcardsCount > 0)
-        ? `<p class="month-summary">${reservasCount} reservas (15€ c/u) + ${bonosCount} bonos (230€ c/u) + ${giftcardsCount} gift cards (${giftcardsTotal}€) · <strong>${total}€</strong> este mes</p>`
+        ? `<p class="month-summary">${reservasCount} reservas (15€ c/u) + ${bonosCount} bonos (${bonosTotal}€) + ${giftcardsCount} gift cards (${giftcardsTotal}€) · <strong>${total}€</strong> este mes</p>`
         : '';
 
       let listHtml;

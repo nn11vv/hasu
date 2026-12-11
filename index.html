@@ -1724,6 +1724,16 @@
     font-size: 0.68rem; color: var(--stone);
     text-align: center; margin-top: 1rem; line-height: 1.6;
   }
+  /* Recuadro "Sesión individual" al pie de un bono: solo borde, sin relleno. */
+  .bono-single-note {
+    display: inline-block; margin-top: 1.2rem;
+    border: 1px solid var(--stone); padding: 0.55rem 0.9rem;
+    font-size: 0.78rem; color: var(--bark-soft); letter-spacing: 0.02em;
+  }
+  /* Botón de compra de un bono cuyo Payment Link todavía no está configurado. */
+  .bono-card .btn-book[aria-disabled="true"] {
+    opacity: 0.55; cursor: not-allowed; pointer-events: none;
+  }
   /* Mismo estilo que tenía .summer-badge, ahora genérico: lo llena la promo activa de
      mayor prioridad, o queda oculto si no hay ninguna. */
   .promo-badge {
@@ -2958,7 +2968,46 @@
         <div class="bono-summary" id="bonoSummary"></div>
         <a href="#" id="btnStripeBono" class="btn-book" style="display:flex;align-items:center;justify-content:center;gap:0.5rem;text-decoration:none;">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L4 14h6l-1.5 8L19 10h-6l1.5-8z"/></svg>
-          Pagar 230€ y activar bono
+          <span data-bono-btn-text>Pagar 230€ y activar bono</span>
+        </a>
+        <p class="bono-note">Tras el pago recibirás un código de bono por WhatsApp para ir registrando tus sesiones con Cecilia.</p>
+      </div>
+    </div>
+
+    <div class="bono-card reveal" id="bonoCardPresoterapia" style="margin-top:2rem;">
+      <div class="bono-info">
+        <span class="bono-badge">Bono · 5 sesiones</span>
+        <h3>Bono de presoterapia</h3>
+        <p>Bono de 5 sesiones de presoterapia de 30 minutos. Ideal para favorecer la recuperación muscular después de entrenar o tras pasar muchas horas sentado o de pie.</p>
+        <div class="bono-price-row">
+          <span class="bono-price">225€</span>
+        </div>
+        <p class="bono-savings">5 sesiones · 30 min cada una</p>
+        <ul class="bono-features">
+          <li>Tratamiento de presoterapia</li>
+          <li>30 minutos por sesión</li>
+          <li>Bono de 5 sesiones</li>
+          <li>Reserva tus sesiones con flexibilidad</li>
+        </ul>
+        <div class="bono-single-note">Sesión individual: 40 min · 60 €</div>
+      </div>
+
+      <div class="bono-divider"></div>
+
+      <div class="bono-action">
+        <h4>Comprar este bono</h4>
+        <div class="form-group">
+          <label class="form-label" for="bonoNamePresoterapia">Nombre completo</label>
+          <input type="text" class="form-input" id="bonoNamePresoterapia" placeholder="Tu nombre">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="bonoPhonePresoterapia">Teléfono / WhatsApp</label>
+          <input type="text" class="form-input" id="bonoPhonePresoterapia" placeholder="+34 6XX XXX XXX">
+        </div>
+        <div class="bono-summary" id="bonoSummaryPresoterapia"></div>
+        <a href="#" id="btnStripeBonoPresoterapia" class="btn-book" style="display:flex;align-items:center;justify-content:center;gap:0.5rem;text-decoration:none;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L4 14h6l-1.5 8L19 10h-6l1.5-8z"/></svg>
+          <span data-bono-btn-text>Pagar 225€ y activar bono</span>
         </a>
         <p class="bono-note">Tras el pago recibirás un código de bono por WhatsApp para ir registrando tus sesiones con Cecilia.</p>
       </div>
@@ -3840,41 +3889,80 @@ function gcGenerate() {
 // 2. Producto: "Bono 5 Sesiones Relajante Completo - Hasu Masajes" · Precio: 230,00 € · pago único
 // 3. En "Después del pago" → "Redirigir a tu sitio web" → pegar exactamente:
 //    https://nn11vv.github.io/hasu/?bono_paid=1#bonos
-// 4. Copiar el link generado y pegarlo abajo:
-const STRIPE_BONO_LINK = 'https://buy.stripe.com/8x2eVc9uG44Idm6dk3cwg00';
+// 4. Copiar el link generado y pegarlo en "link" del bono correspondiente, abajo.
+// Todos los bonos redirigen a la MISMA URL (?bono_paid=1#bonos): qué bono se compró se
+// guarda en localStorage antes de ir a Stripe, no viaja en la URL.
+//
+// Un bono cuyo link no es una URL real (placeholder) se muestra como "Próximamente".
+//
+// "service" es la fuente única para el resumen, el aviso de WhatsApp y el campo que las
+// reglas de Firestore exigen al crear el bono. El <h3> de cada card lo repite en el HTML a
+// propósito: es contenido estático, no debe depender de JS. "price" se guarda en el
+// documento del bono para que admin.html sume el importe real de cada uno.
+const BONOS = {
+  relajante: {
+    service: 'Bono Relajante Completo',
+    price: 230,
+    sessions: 5,
+    link: 'https://buy.stripe.com/8x2eVc9uG44Idm6dk3cwg00',
+    ids: { card: 'bonoCard', name: 'bonoName', phone: 'bonoPhone', summary: 'bonoSummary', btn: 'btnStripeBono' },
+  },
+  presoterapia: {
+    // Payment Link: "Bono 5 Sesiones Presoterapia - Hasu Masajes" · 225,00 € · pago único.
+    service: 'Bono de presoterapia',
+    price: 225,
+    sessions: 5,
+    link: 'STRIPE_LINK_BONO_PRESOTERAPIA',
+    ids: { card: 'bonoCardPresoterapia', name: 'bonoNamePresoterapia', phone: 'bonoPhonePresoterapia', summary: 'bonoSummaryPresoterapia', btn: 'btnStripeBonoPresoterapia' },
+  },
+};
 
-// Nombre del producto. Fuente única para el resumen, el aviso de WhatsApp y el campo
-// "service" que las reglas de Firestore exigen al crear el bono. El <h3> de la sección
-// lo repite en el HTML a propósito: es contenido estático, no debe depender de JS.
-const BONO_SERVICE = 'Bono Relajante Completo';
-
-function bonoUpdateSummary() {
-  const name  = document.getElementById('bonoName').value.trim();
-  const phone = document.getElementById('bonoPhone').value.trim();
-  const summary = document.getElementById('bonoSummary');
-  if (name && phone) {
-    summary.innerHTML = `<strong>${BONO_SERVICE}</strong> · 5 sesiones · 230€<br>${name} · ${phone}`;
-    summary.classList.add('visible');
-  } else {
-    summary.classList.remove('visible');
-  }
+function bonoLinkConfigurado(cfg) {
+  return typeof cfg.link === 'string' && cfg.link.startsWith('https://');
 }
-document.getElementById('bonoName').addEventListener('input', bonoUpdateSummary);
-document.getElementById('bonoPhone').addEventListener('input', bonoUpdateSummary);
 
-document.getElementById('btnStripeBono').addEventListener('click', (e) => {
-  e.preventDefault();
-  const name  = document.getElementById('bonoName').value.trim();
-  const phone = document.getElementById('bonoPhone').value.trim();
+Object.entries(BONOS).forEach(([key, cfg]) => {
+  const nameEl  = document.getElementById(cfg.ids.name);
+  const phoneEl = document.getElementById(cfg.ids.phone);
+  const btn     = document.getElementById(cfg.ids.btn);
+  if (!nameEl || !phoneEl || !btn) return;
 
-  if (!name || !phone) {
-    alert('Completá tu nombre y teléfono antes de continuar al pago.');
+  if (!bonoLinkConfigurado(cfg)) {
+    btn.setAttribute('aria-disabled', 'true');
+    const txt = btn.querySelector('[data-bono-btn-text]');
+    if (txt) txt.textContent = 'Próximamente';
+    btn.addEventListener('click', (e) => e.preventDefault());
     return;
   }
 
-  const code = 'HASU-BONO-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-  localStorage.setItem('hasu_pending_bono', JSON.stringify({ name, phone, code }));
-  window.location.href = STRIPE_BONO_LINK;
+  const updateSummary = () => {
+    const name  = nameEl.value.trim();
+    const phone = phoneEl.value.trim();
+    const summary = document.getElementById(cfg.ids.summary);
+    if (name && phone) {
+      summary.innerHTML = `<strong>${cfg.service}</strong> · ${cfg.sessions} sesiones · ${cfg.price}€<br>${name} · ${phone}`;
+      summary.classList.add('visible');
+    } else {
+      summary.classList.remove('visible');
+    }
+  };
+  nameEl.addEventListener('input', updateSummary);
+  phoneEl.addEventListener('input', updateSummary);
+
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const name  = nameEl.value.trim();
+    const phone = phoneEl.value.trim();
+
+    if (!name || !phone) {
+      alert('Completá tu nombre y teléfono antes de continuar al pago.');
+      return;
+    }
+
+    const code = 'HASU-BONO-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+    localStorage.setItem('hasu_pending_bono', JSON.stringify({ name, phone, code, bono: key }));
+    window.location.href = cfg.link;
+  });
 });
 
 // Client ID propio (no depender de leer la cookie _ga de Google) para poder mandarlo
@@ -3931,7 +4019,7 @@ async function saveGiftcardToFirestore(g, price) {
 // Guarda el bono recién pagado en Firestore para que admin.html pueda buscarlo por código.
 // Import dinámico (en vez de <script type="module">) para no pelear con el orden de
 // ejecución del resto del script clásico de la página.
-async function saveBonoToFirestore(code, name, phone) {
+async function saveBonoToFirestore(code, name, phone, cfg) {
   try {
     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js");
     const { getFirestore, doc, setDoc, serverTimestamp, Timestamp } =
@@ -3946,8 +4034,9 @@ async function saveBonoToFirestore(code, name, phone) {
     await setDoc(doc(db, 'bonos', code), {
       name,
       phone,
-      service: BONO_SERVICE,
-      totalSessions: 5,
+      service: cfg.service,
+      price: cfg.price,
+      totalSessions: cfg.sessions,
       usedSessions: 0,
       createdAt: serverTimestamp(),
       expiresAt: Timestamp.fromDate(expiresAt)
@@ -4029,19 +4118,21 @@ async function saveReservaToFirestore(b) {
   if (!saved) return;
 
   const bo = JSON.parse(saved);
+  // Un pendiente guardado antes de que existieran varios bonos no trae "bono": era el relajante.
+  const cfg = BONOS[bo.bono] || BONOS.relajante;
 
-  document.getElementById('bonoName').value = bo.name;
-  document.getElementById('bonoPhone').value = bo.phone;
+  document.getElementById(cfg.ids.name).value = bo.name;
+  document.getElementById(cfg.ids.phone).value = bo.phone;
 
   document.getElementById('bonoSuccessText').innerHTML =
-    `Hola ${bo.name}, tu bono de 5 sesiones está activo.<br><br>
+    `Hola ${bo.name}, tu ${cfg.service.toLowerCase()} de ${cfg.sessions} sesiones está activo.<br><br>
      Código de bono: <strong>${bo.code}</strong><br>
      Guárdalo — Cecilia lo usará para registrar cada sesión que utilices.`;
-  document.getElementById('bonoCard').style.display = 'none';
+  document.getElementById(cfg.ids.card).style.display = 'none';
   document.getElementById('bonoSuccess').classList.add('visible');
   document.getElementById('bonoSuccess').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  saveBonoToFirestore(bo.code, bo.name, bo.phone);
+  saveBonoToFirestore(bo.code, bo.name, bo.phone, cfg);
 
   // Tracking GA4 del bono cobrado — solo server-side (Measurement Protocol), mismo
   // patrón que la seña: nunca client-side, para no arriesgar duplicar la conversión.
@@ -4051,13 +4142,13 @@ async function saveReservaToFirestore(b) {
     body: JSON.stringify({
       client_id: getOrCreateHasuCid(),
       event: 'bono_comprado',
-      value: 230,
+      value: cfg.price,
       currency: 'EUR'
     })
   }).catch(err => console.error('No se pudo enviar el tracking server-side de GA4:', err));
 
   // Avisar a Cecilia automáticamente por WhatsApp
-  const waMsg = `💳✅ Bono de 5 sesiones pagado por Stripe:\n\n👤 Cliente: ${bo.name}\n📱 Teléfono: ${bo.phone}\n🔑 Código: ${bo.code}\n💆 ${BONO_SERVICE} · 230€\n\n¡Gracias!`;
+  const waMsg = `💳✅ Bono de ${cfg.sessions} sesiones pagado por Stripe:\n\n👤 Cliente: ${bo.name}\n📱 Teléfono: ${bo.phone}\n🔑 Código: ${bo.code}\n💆 ${cfg.service} · ${cfg.price}€\n\n¡Gracias!`;
   const bonoWaUrl = `https://wa.me/34615642937?text=${encodeURIComponent(waMsg)}`;
 
   // Intento automático — puede ser bloqueado por el navegador al no venir de un click directo.
