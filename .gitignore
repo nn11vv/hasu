@@ -1,2 +1,5 @@
 api/stripe-config.php
 api/cache/
+
+# Material original de referencia (fotos/videos sin optimizar, ~115 MB)
+imagenes-refe/
