@@ -1736,6 +1736,26 @@
     line-height: 1.5;
   }
   .promo-badge[hidden] { display: none; }
+  /* El badge es un <button>: lleva a reservar la promo. Se anulan los estilos de botón
+     del navegador para que se vea igual que cuando era un <span>. */
+  button.promo-badge {
+    border: 0; font-family: inherit; font-weight: inherit; text-align: left; cursor: pointer;
+  }
+
+  /* Franja de promos clickeable: toda la barra lleva a reservar. Cada promo es un <button>
+     propio (accesible por teclado) con el aspecto del texto de siempre más un subrayado
+     sutil que indica que se puede tocar. */
+  .promo-strip { cursor: pointer; }
+  .promo-strip-item {
+    background: none; border: 0; padding: 0; margin: 0;
+    color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit;
+    text-align: center; cursor: pointer;
+    text-decoration: underline; text-decoration-color: rgba(253, 246, 249, 0.45);
+    text-underline-offset: 3px;
+  }
+  .promo-strip-item:hover, .promo-strip-item:focus-visible { text-decoration-color: currentColor; }
+  /* inline-block corta el subrayado heredado: el "·" separador no se subraya. */
+  .promo-strip-item + .promo-strip-item::before { display: inline-block; }
 
   @media (max-width: 900px) {
     /* En mobile la franja se achica y puede pasar a dos líneas: por eso el alto se mide
@@ -2939,7 +2959,7 @@
           <li>Válido durante 3 meses desde la compra</li>
           <li>Reservas flexibles, una sesión a la vez</li>
         </ul>
-        <span class="promo-badge" id="promoBadge" hidden></span>
+        <button type="button" class="promo-badge" id="promoBadge" hidden></button>
       </div>
 
       <div class="bono-divider"></div>
@@ -4406,6 +4426,40 @@ function ajustarAlturaFranja() {
 }
 window.addEventListener('resize', ajustarAlturaFranja);
 
+// ---- Click en una promo (franja o badge) → reservar ----
+// Lleva a la sección de reservas y, si la promo es reservable, deja preseleccionada su
+// opción (con duración y precio promocional, que van en el propio texto de la opción).
+// Si no es reservable, solo hace el scroll: no hay tratamiento que preseleccionar. El
+// resto del flujo (fecha, horario, seña) es el de siempre.
+function irAPromo(p, origen) {
+  if (typeof gtag === 'function') {
+    gtag('event', 'promo_click', {
+      promo_name: promoEsReservable(p) ? p.treatmentName.trim() : promoTexto(p),
+      promo_id: p.id,
+      promo_location: origen,
+    });
+  }
+
+  if (promoEsReservable(p)) {
+    const select = document.getElementById('inputService');
+    const texto = promoTextoOpcion(p);
+    if (select && [...select.options].some((o) => o.value === texto) && select.value !== texto) {
+      select.value = texto;
+      // Dispara el mismo listener que un cambio manual: recalcula horarios y resumen.
+      select.dispatchEvent(new Event('change'));
+    }
+  }
+
+  const destino = document.getElementById('reservar');
+  if (!destino) return;
+  // El nav (y la franja, si está) son fixed: se descuenta su alto para que el título de
+  // la sección no quede tapado.
+  const nav = document.getElementById('mainNav');
+  const tapado = nav ? nav.getBoundingClientRect().bottom : 0;
+  const top = destino.getBoundingClientRect().top + window.scrollY - tapado;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
 function renderPromoBadge(promo) {
   const badge = document.getElementById('promoBadge');
   if (!badge) return;
@@ -4413,6 +4467,7 @@ function renderPromoBadge(promo) {
   // interpretarse como HTML.
   badge.textContent = promoTexto(promo);
   badge.hidden = false;
+  badge.addEventListener('click', () => irAPromo(promo, 'badge_bonos'));
 }
 
 function renderPromoStrip(visibles) {
@@ -4427,16 +4482,30 @@ function renderPromoStrip(visibles) {
 
   items.innerHTML = '';
   abiertas.forEach((p) => {
-    const span = document.createElement('span');
-    span.className = 'promo-strip-item';
-    span.textContent = promoTexto(p);
-    items.appendChild(span);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'promo-strip-item';
+    btn.textContent = promoTexto(p);
+    btn.addEventListener('click', (e) => {
+      // Que no lo vuelva a atender el listener de la barra completa.
+      e.stopPropagation();
+      irAPromo(p, 'franja');
+    });
+    items.appendChild(btn);
   });
 
   strip.hidden = false;
   ajustarAlturaFranja();
 
-  document.getElementById('promoStripClose').addEventListener('click', () => {
+  // Toda la barra es clickeable: un toque fuera del texto (márgenes, hueco entre promos)
+  // lleva a la primera promo. El ✕ queda afuera: cierra y no navega.
+  strip.addEventListener('click', (e) => {
+    if (e.target.closest('#promoStripClose')) return;
+    irAPromo(abiertas[0], 'franja');
+  });
+
+  document.getElementById('promoStripClose').addEventListener('click', (e) => {
+    e.stopPropagation();
     // Se marcan como cerradas SOLO las que se estaban mostrando, no todas las activas:
     // si mañana Cecilia publica una nueva, esa sí tiene que volver a aparecer.
     const nuevas = cerradas.concat(abiertas.map((p) => p.id));
